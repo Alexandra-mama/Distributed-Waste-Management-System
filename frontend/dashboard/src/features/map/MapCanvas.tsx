@@ -10,13 +10,30 @@ import districts from './districts.json';
 
 const outlines = districts as unknown as FeatureCollection<Polygon>;
 
-/** Used when no style is configured: district outlines, without tiles, fonts or API key. */
-const plainStyle: StyleSpecification = {
+export type Basemap = 'osm' | 'outlines';
+
+/**
+ * Built-in base map, used when VITE_MAP_STYLE_URL is not set: district outlines, with
+ * OpenStreetMap tiles in between (idea from the Feature 40 prototype, PR #335). When the tiles
+ * cannot load (offline, tests), the outlines still show through.
+ */
+const builtInStyle: StyleSpecification = {
   version: 8,
-  sources: { districts: { type: 'geojson', data: outlines, attribution: 'geoBoundaries' } },
+  sources: {
+    districts: { type: 'geojson', data: outlines, attribution: 'geoBoundaries' },
+    osm: {
+      type: 'raster',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution:
+        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    },
+  },
   layers: [
     { id: 'sea', type: 'background', paint: { 'background-color': '#ffffff' } },
     { id: 'land', type: 'fill', source: 'districts', paint: { 'fill-color': baseMap } },
+    { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.6 } },
     {
       id: 'border',
       type: 'line',
@@ -41,6 +58,9 @@ interface Props {
   locations: Marked[];
   selected: string | null;
   dimmed: boolean;
+  basemap: Basemap;
+  /** Location to bring into view; a new object moves the map again. */
+  focus: { lng: number; lat: number } | null;
   onSelect: (id: string) => void;
   onMove: (b: Bounds) => void;
   onFail: () => void;
@@ -61,7 +81,7 @@ export default function MapCanvas(p: Props) {
     try {
       m = new maplibregl.Map({
         container: box.current!,
-        style: config.mapStyleUrl ?? plainStyle,
+        style: config.mapStyleUrl ?? builtInStyle,
         bounds: HOME,
         fitBoundsOptions: { padding: 12 },
         minZoom: 9,
@@ -76,6 +96,11 @@ export default function MapCanvas(p: Props) {
     m.dragRotate.disable();
     m.touchZoomRotate.disableRotation();
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    m.on('load', () => showBasemap(m, on.current.basemap));
+    // A missing OpenStreetMap tile is expected offline: the outlines stay visible.
+    m.on('error', (e) => {
+      if ((e as { sourceId?: string }).sourceId !== 'osm') console.error(e.error);
+    });
     if (!config.mapStyleUrl)
       for (const f of outlines.features) {
         const ring = f.geometry.coordinates[0]!;
@@ -148,15 +173,34 @@ export default function MapCanvas(p: Props) {
     }
   }, [p.locations, p.selected]);
 
+  useEffect(() => {
+    if (map.current?.isStyleLoaded()) showBasemap(map.current, p.basemap);
+  }, [p.basemap]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (p.focus && m)
+      m.easeTo({
+        center: [p.focus.lng, p.focus.lat],
+        zoom: Math.max(m.getZoom(), 14),
+        duration: 400,
+      });
+  }, [p.focus]);
+
   // The inner element belongs to MapLibre, whose stylesheet sets its position.
   return (
     <div
       role="region"
       aria-label="Waste map"
       data-testid="map-view"
-      className={`absolute inset-0 transition-opacity ${p.dimmed ? 'opacity-50' : ''}`}
+      className={`absolute inset-0 transition-opacity basemap-${p.basemap} ${p.dimmed ? 'opacity-50' : ''}`}
     >
       <div ref={box} className="size-full" />
     </div>
   );
+}
+
+function showBasemap(m: maplibregl.Map, basemap: Basemap) {
+  if (m.getLayer('osm'))
+    m.setLayoutProperty('osm', 'visibility', basemap === 'osm' ? 'visible' : 'none');
 }

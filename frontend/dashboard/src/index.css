@@ -115,3 +115,8 @@ label:has(input[type='checkbox']) {
     transition: none !important;
   }
 }
+
+/* OpenStreetMap has its own place names. */
+.basemap-osm .district {
+  display: none;
+}

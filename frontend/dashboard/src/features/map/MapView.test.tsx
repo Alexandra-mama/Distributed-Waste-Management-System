@@ -72,6 +72,17 @@ it('shows the locations of the viewport, filters them, and opens the details of 
   expect(screen.getByTestId('location-detail-drawer').textContent).toContain('Overflow');
 });
 
+it('selects a location from the list under the map', async () => {
+  show(async () => answer([feature('loc-1', 'low'), feature('loc-2', 'overflow')]));
+  const rows = await screen.findAllByTestId(/^location-row-/);
+  expect(rows.map((r) => r.dataset.testid)).toEqual(['location-row-loc-2', 'location-row-loc-1']);
+  await userEvent.click(rows[1]!);
+  expect(screen.getByTestId('location-detail-drawer').textContent).toContain('Location loc-1');
+  await userEvent.click(screen.getByTestId('filter-bucket-low'));
+  await userEvent.click(screen.getByTestId('filter-bucket-overflow'));
+  expect(screen.getByTestId('map-state-no-match')).toBeTruthy();
+});
+
 it('says when the area is empty and when the answer was truncated', async () => {
   show(async () => answer([], { 'X-Truncated': 'true' }));
   expect(await screen.findByTestId('map-state-empty')).toBeTruthy();

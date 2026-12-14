@@ -1,6 +1,6 @@
 # Map view and filters (Feature 40)
 
-**Service:** `frontend/dashboard` · **Owner (IMP):** Mballa Mama Danielle Alexandra (@Alexandra-mama), with Djoanddjo (@Djoanddjo) · **Status:** draft (code in review) · **Last updated:** 2026-12-14
+**Service:** `frontend/dashboard` · **Owner (IMP):** Mballa Mama Danielle Alexandra (@Alexandra-mama), with DJOG André (@Djoanddjo) · **Status:** draft (code in review) · **Last updated:** 2026-12-14
 
 !!! info "Status: draft"
     The code is in `frontend/dashboard/src/features/map/`, in the same pull request as this
@@ -17,6 +17,12 @@ The map view is the operator's main screen in the dashboard. It shows the waste 
 of the current viewport, coloured and shaped by amount, with road conditions and a legend,
 and lets the operator narrow the view with filters. Selecting a location opens its details,
 where the SPF queue of Feature 41 takes over.
+
+The page brings together the two Feature 40 implementations: the React + MapLibre map built
+against the contracts, and the ideas of the first prototype by @Djoanddjo
+([PR #335](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/335)):
+the list of locations under the map, the counters, the OpenStreetMap base map and the
+"no result" message.
 
 ## Where it fits
 
@@ -80,7 +86,10 @@ Each feature carries `id`, `amount_bucket`, `waste_type`, `road_condition` and
 | Road condition | Line colour, width and dash pattern of its `road_condition`, from the palette |
 | Legend | Always visible; one row per amount bucket and per road condition, with glyph and pattern |
 | Clustering | *Proposed:* client-side clustering of the GeoJSON source at low zoom until Feature 27 publishes its contract |
-| Selection | Clicking a marker selects the location and opens the location detail drawer |
+| Selection | Clicking a marker, or a row of the list, selects the location and opens the location detail drawer; a row also brings the location into view |
+| Base map | District outlines, with OpenStreetMap tiles in between; the **Street map / Districts only** button switches the tiles on or off. Without network, the outlines stay visible |
+| Location list | Under the map: the filtered locations, most urgent first (overflow, high, … stale last), then most recent; at most 300 rows |
+| Counters | Shown, high or overflow, and stale locations, for the current filters |
 
 ## Filters (proposed)
 
@@ -107,6 +116,7 @@ features of the current viewport.
 |---|---|
 | Loading | The previous markers stay; a small loading indicator shows over the map |
 | Empty | A message saying there is no waste location in this area |
+| No match | The list says no location matches the filters |
 | Error | A message with a **Retry** button; the previous markers stay greyed out |
 | Truncated | A banner asking to zoom in to see every location |
 
@@ -131,6 +141,10 @@ Changes are agreed with the TEST role before the code changes.
 | `map-count` | Visible / total counter |
 | `map-state-loading`, `map-state-empty`, `map-state-error`, `map-truncated` | UI states above |
 | `location-detail-drawer` | Details of the selected location |
+| `location-list`, `location-row-<location id>` | List under the map, one row |
+| `summary-shown`, `summary-urgent`, `summary-stale` | Counters |
+| `map-state-no-match` | Filters hide every location |
+| `map-basemap-toggle` | Street map / Districts only |
 
 ## Data model
 
@@ -143,7 +157,8 @@ filters and selection in browser memory only.
 |---|---|---|---|
 | `VITE_API_BASE_URL` | no | same origin | Gateway address used for API calls |
 | `VITE_USE_MOCK` | no | `false` | `true` serves fixture data instead of calling the gateway (development and E2E tests); `pnpm dev:mock` sets it |
-| `VITE_MAP_STYLE_URL` | no | none | MapLibre style with a base map; without it the map shows district outlines only |
+| `VITE_MAP_STYLE_URL` | no | none | MapLibre style that replaces the built-in base map |
+| `VITE_OSM_TILES` | no | `true` | `false` starts on district outlines only, without OpenStreetMap tiles |
 | `VITE_DASHBOARD_PORT` | no | `3000` | Port of the development server |
 
 ## Errors
@@ -164,7 +179,7 @@ cd frontend/dashboard
 pnpm install
 pnpm dev:mock        # fixture data, http://localhost:3000
 pnpm dev             # real gateway: set VITE_API_BASE_URL first if it is not on the same origin
-pnpm test            # unit tests (Vitest): 16 tests
+pnpm test            # unit tests (Vitest): 21 tests
 pnpm lint && pnpm typecheck && pnpm build
 ```
 
@@ -173,7 +188,8 @@ pnpm lint && pnpm typecheck && pnpm build
 | `src/api/viewport.test.ts` | Query parameters of the contract, GeoJSON reading, stale rule, `X-Truncated`, HTTP and network errors |
 | `src/features/map/filters.test.ts` | Each filter, AND combination, request-state grouping |
 | `src/features/map/Legend.test.tsx` | Every legend entry, distinct shapes and lines without colour, colours from the palette file |
-| `src/features/map/MapView.test.tsx` | Count, filtering, details drawer, empty, truncated, error and retry |
+| `src/features/map/LocationList.test.tsx` | Urgency order, report age, counters, row pick, no-match message |
+| `src/features/map/MapView.test.tsx` | Count, filtering, details drawer, list selection, empty, truncated, error and retry |
 
 ## Limits and known gaps
 
@@ -181,7 +197,8 @@ pnpm lint && pnpm typecheck && pnpm build
   Server-side filters would need a change to the Feature 24 contract.
 - Clustering waits for the Feature 27 contract; at city zoom, close markers overlap.
 - Until PR #243 is merged, the palette is read from `src/palette/palette.snapshot.json`, a copy of v2.0.0. The build switches to `services/map/style/palette.json` as soon as that file exists.
-- Map tiles are not configured: without `VITE_MAP_STYLE_URL` the base map shows Yaoundé district outlines (geoBoundaries).
+- The OpenStreetMap tile servers are for light use only ([tile usage policy](https://operations.osmfoundation.org/policies/tiles/)). A deployment should use its own tile service through `VITE_MAP_STYLE_URL`.
+- Search matches the location id only: the viewport contract has no name or address.
 - The user guide in [PR #332](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/332)
   names the viewport parameters `minLng`/`maxLng`; the contract uses `min_lon`/`max_lon`.
   To align with the DOC role.
