@@ -4,8 +4,8 @@ import type { BucketId, RoadId } from '../palette';
 export type Lang = 'en' | 'fr';
 
 const en = {
-  appTitle: 'DWMS · Operations',
-  appSubtitle: 'Waste map',
+  appTitle: 'Group 8 · 40/IMP',
+  appSubtitle: 'Operations · Waste map',
   language: 'Language',
 
   findLocation: 'Find a location',
@@ -79,8 +79,8 @@ const en = {
 export type Messages = typeof en;
 
 const fr: Messages = {
-  appTitle: 'DWMS · Exploitation',
-  appSubtitle: 'Carte des déchets',
+  appTitle: 'Groupe 8 · 40/IMP',
+  appSubtitle: 'Exploitation · Carte des déchets',
   language: 'Langue',
 
   findLocation: 'Rechercher un point',

@@ -58,6 +58,7 @@ export function I18nProvider({ initial, children }: { initial?: Lang; children: 
   const [lang, setLang] = useState<Lang>(() => initial ?? initialLang());
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.title = `${messages[lang].appTitle} · ${messages[lang].appSubtitle}`;
     try {
       localStorage.setItem(KEY, lang);
     } catch {

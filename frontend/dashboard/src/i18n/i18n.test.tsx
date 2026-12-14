@@ -30,13 +30,15 @@ it('switches the interface between French and English, and remembers the choice'
       </I18nProvider>
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('DWMS · Exploitation');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Groupe 8 · 40/IMP');
+  expect(document.title).toBe('Groupe 8 · 40/IMP · Exploitation · Carte des déchets');
   expect(screen.getByText('Quantité de déchets')).toBeTruthy();
   expect(screen.getByText('Débordement')).toBeTruthy();
   expect(document.documentElement.lang).toBe('fr');
 
   await userEvent.click(screen.getByTestId('lang-en'));
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('DWMS · Operations');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Group 8 · 40/IMP');
+  expect(document.title).toBe('Group 8 · 40/IMP · Operations · Waste map');
   expect(screen.getByText('Waste amount')).toBeTruthy();
   expect(localStorage.getItem('dwms.lang')).toBe('en');
   expect(initialLang()).toBe('en');
