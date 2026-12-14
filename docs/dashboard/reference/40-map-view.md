@@ -1,11 +1,11 @@
 # Map view and filters (Feature 40)
 
-**Service:** `frontend/dashboard` · **Owner (IMP):** Mballa Mama Danielle Alexandra (@Alexandra-mama), with Djoanddjo (@Djoanddjo) · **Status:** draft · **Last updated:** 2026-12-14
+**Service:** `frontend/dashboard` · **Owner (IMP):** Mballa Mama Danielle Alexandra (@Alexandra-mama), with Djoanddjo (@Djoanddjo) · **Status:** draft (code in review) · **Last updated:** 2026-12-14
 
 !!! info "Status: draft"
-    This page records the design the implementation follows. The code lands in the same
-    pull request, in small steps. Feature 24 (viewport endpoint) and Feature 25 (palette)
-    are not merged yet, so the map is built against their published contracts
+    The code is in `frontend/dashboard/src/features/map/`, in the same pull request as this
+    page. Feature 24 (viewport endpoint) and Feature 25 (palette) are not merged yet, so the
+    map is built against their published contracts
     ([PR #153](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/153),
     [PR #243](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/243))
     and against mocks. Sections marked *proposed* are open for review by the TEST and DOC
@@ -94,7 +94,7 @@ features of the current viewport.
 | Waste type | One `waste_type`, or any | Any |
 | Request state | No request, `REQUESTED`, `IN_PROGRESS` (includes `ASSIGNED`), `COLLECTED`, or any | Any |
 | Report age | Last report within 24 h, 72 h or 7 days, or any | Any |
-| Search | Text matched against the location id and zone name | Empty |
+| Search | Text matched against the location id | Empty |
 
 - Filters combine with AND.
 - Moving the map keeps the active filters; the new viewport is filtered the same way.
@@ -142,7 +142,9 @@ filters and selection in browser memory only.
 | Variable | Required | Default | Meaning |
 |---|---|---|---|
 | `VITE_API_BASE_URL` | no | same origin | Gateway address used for API calls |
-| `VITE_USE_MOCK` | no | `false` | `true` serves fixture data instead of calling the gateway (development and E2E tests) |
+| `VITE_USE_MOCK` | no | `false` | `true` serves fixture data instead of calling the gateway (development and E2E tests); `pnpm dev:mock` sets it |
+| `VITE_MAP_STYLE_URL` | no | none | MapLibre style with a base map; without it the map shows district outlines only |
+| `VITE_DASHBOARD_PORT` | no | `3000` | Port of the development server |
 
 ## Errors
 
@@ -155,19 +157,31 @@ filters and selection in browser memory only.
 
 ## Run and test locally
 
-The commands below apply once the code of this pull request is in place.
+Node.js 20 or later and pnpm are needed.
 
 ```bash
-pnpm --dir frontend/dashboard install
-VITE_USE_MOCK=true pnpm --dir frontend/dashboard dev   # http://localhost:5173
-pnpm --dir frontend/dashboard test                     # unit tests (Vitest)
+cd frontend/dashboard
+pnpm install
+pnpm dev:mock        # fixture data, http://localhost:3000
+pnpm dev             # real gateway: set VITE_API_BASE_URL first if it is not on the same origin
+pnpm test            # unit tests (Vitest): 16 tests
+pnpm lint && pnpm typecheck && pnpm build
 ```
+
+| Test file | What it checks |
+|---|---|
+| `src/api/viewport.test.ts` | Query parameters of the contract, GeoJSON reading, stale rule, `X-Truncated`, HTTP and network errors |
+| `src/features/map/filters.test.ts` | Each filter, AND combination, request-state grouping |
+| `src/features/map/Legend.test.tsx` | Every legend entry, distinct shapes and lines without colour, colours from the palette file |
+| `src/features/map/MapView.test.tsx` | Count, filtering, details drawer, empty, truncated, error and retry |
 
 ## Limits and known gaps
 
 - Filters run in the browser on one viewport (at most 2000 features, the endpoint's cap).
   Server-side filters would need a change to the Feature 24 contract.
-- Clustering waits for the Feature 27 contract.
+- Clustering waits for the Feature 27 contract; at city zoom, close markers overlap.
+- Until PR #243 is merged, the palette is read from `src/palette/palette.snapshot.json`, a copy of v2.0.0. The build switches to `services/map/style/palette.json` as soon as that file exists.
+- Map tiles are not configured: without `VITE_MAP_STYLE_URL` the base map shows Yaoundé district outlines (geoBoundaries).
 - The user guide in [PR #332](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/332)
   names the viewport parameters `minLng`/`maxLng`; the contract uses `min_lon`/`max_lon`.
   To align with the DOC role.
