@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { WasteLocation } from '../../api/viewport';
+import { messages } from '../../i18n/messages';
 import { age, byUrgency, LocationList } from './LocationList';
 
 const HOUR = 3600e3;
@@ -27,10 +28,13 @@ it('puts the most urgent locations first, then the most recent', () => {
   expect([...list].sort(byUrgency).map((l) => l.id)).toEqual(['d', 'c', 'a', 'b']);
 });
 
-it('says how old the last report is', () => {
-  expect(age(null, now)).toBe('no report');
-  expect(age(now - 5 * HOUR, now)).toBe('5 h ago');
-  expect(age(now - 72 * HOUR, now)).toBe('3 days ago');
+it('says how old the last report is, in both languages', () => {
+  const { en, fr } = messages;
+  expect(age(null, en, now)).toBe('no report');
+  expect(age(now - 5 * HOUR, en, now)).toBe('5 h ago');
+  expect(age(now - 72 * HOUR, en, now)).toBe('3 days ago');
+  expect(age(now - 5 * HOUR, fr, now)).toBe('il y a 5 h');
+  expect(age(now - 72 * HOUR, fr, now)).toBe('il y a 3 jours');
 });
 
 it('counts the locations and picks one', async () => {

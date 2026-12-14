@@ -116,7 +116,7 @@ label:has(input[type='checkbox']) {
   }
 }
 
-/* OpenStreetMap has its own place names. */
-.basemap-osm .district {
+/* The street map has its own place names. */
+.basemap-street .district {
   display: none;
 }

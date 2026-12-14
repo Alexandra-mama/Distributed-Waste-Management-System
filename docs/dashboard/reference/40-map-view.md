@@ -21,7 +21,7 @@ where the SPF queue of Feature 41 takes over.
 The page brings together the two Feature 40 implementations: the React + MapLibre map built
 against the contracts, and the ideas of the first prototype by @Djoanddjo
 ([PR #335](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/335)):
-the list of locations under the map, the counters, the OpenStreetMap base map and the
+the list of locations under the map, the counters, the street base map and the
 "no result" message.
 
 ## Where it fits
@@ -87,7 +87,8 @@ Each feature carries `id`, `amount_bucket`, `waste_type`, `road_condition` and
 | Legend | Always visible; one row per amount bucket and per road condition, with glyph and pattern |
 | Clustering | *Proposed:* client-side clustering of the GeoJSON source at low zoom until Feature 27 publishes its contract |
 | Selection | Clicking a marker, or a row of the list, selects the location and opens the location detail drawer; a row also brings the location into view |
-| Base map | District outlines, with OpenStreetMap tiles in between; the **Street map / Districts only** button switches the tiles on or off. Without network, the outlines stay visible |
+| Base map | Street map from [OpenFreeMap](https://openfreemap.org) (OpenStreetMap data, no key, no `Referer` needed, so it also works when the page is opened from a file), with the district borders drawn on top. The **Street map / Districts only** button switches to district outlines only. If the street map cannot load (offline), the map falls back to the outlines and says so |
+| Language | French and English, with the **FR / EN** switch in the header. The first choice follows the browser language; the choice is kept in the browser (`localStorage`, key `dwms.lang`). Palette labels are translated by id, so `palette.json` stays the single source of colours and shapes |
 | Location list | Under the map: the filtered locations, most urgent first (overflow, high, … stale last), then most recent; at most 300 rows |
 | Counters | Shown, high or overflow, and stale locations, for the current filters |
 
@@ -117,6 +118,7 @@ features of the current viewport.
 | Loading | The previous markers stay; a small loading indicator shows over the map |
 | Empty | A message saying there is no waste location in this area |
 | No match | The list says no location matches the filters |
+| Street map unavailable | A message says the map shows district outlines only |
 | Error | A message with a **Retry** button; the previous markers stay greyed out |
 | Truncated | A banner asking to zoom in to see every location |
 
@@ -145,6 +147,8 @@ Changes are agreed with the TEST role before the code changes.
 | `summary-shown`, `summary-urgent`, `summary-stale` | Counters |
 | `map-state-no-match` | Filters hide every location |
 | `map-basemap-toggle` | Street map / Districts only |
+| `map-street-unavailable` | Street map could not load |
+| `lang-fr`, `lang-en` | Language switch |
 
 ## Data model
 
@@ -157,8 +161,8 @@ filters and selection in browser memory only.
 |---|---|---|---|
 | `VITE_API_BASE_URL` | no | same origin | Gateway address used for API calls |
 | `VITE_USE_MOCK` | no | `false` | `true` serves fixture data instead of calling the gateway (development and E2E tests); `pnpm dev:mock` sets it |
-| `VITE_MAP_STYLE_URL` | no | none | MapLibre style that replaces the built-in base map |
-| `VITE_OSM_TILES` | no | `true` | `false` starts on district outlines only, without OpenStreetMap tiles |
+| `VITE_MAP_STYLE_URL` | no | OpenFreeMap Positron | MapLibre style used for the street map |
+| `VITE_STREET_MAP` | no | `true` | `false` starts on district outlines only |
 | `VITE_DASHBOARD_PORT` | no | `3000` | Port of the development server |
 
 ## Errors
@@ -179,7 +183,7 @@ cd frontend/dashboard
 pnpm install
 pnpm dev:mock        # fixture data, http://localhost:3000
 pnpm dev             # real gateway: set VITE_API_BASE_URL first if it is not on the same origin
-pnpm test            # unit tests (Vitest): 21 tests
+pnpm test            # unit tests (Vitest): 23 tests
 pnpm lint && pnpm typecheck && pnpm build
 ```
 
@@ -189,6 +193,7 @@ pnpm lint && pnpm typecheck && pnpm build
 | `src/features/map/filters.test.ts` | Each filter, AND combination, request-state grouping |
 | `src/features/map/Legend.test.tsx` | Every legend entry, distinct shapes and lines without colour, colours from the palette file |
 | `src/features/map/LocationList.test.tsx` | Urgency order, report age, counters, row pick, no-match message |
+| `src/i18n/i18n.test.tsx` | Every English text has a French one, the switch changes the interface and is remembered |
 | `src/features/map/MapView.test.tsx` | Count, filtering, details drawer, list selection, empty, truncated, error and retry |
 
 ## Limits and known gaps
@@ -197,7 +202,7 @@ pnpm lint && pnpm typecheck && pnpm build
   Server-side filters would need a change to the Feature 24 contract.
 - Clustering waits for the Feature 27 contract; at city zoom, close markers overlap.
 - Until PR #243 is merged, the palette is read from `src/palette/palette.snapshot.json`, a copy of v2.0.0. The build switches to `services/map/style/palette.json` as soon as that file exists.
-- The OpenStreetMap tile servers are for light use only ([tile usage policy](https://operations.osmfoundation.org/policies/tiles/)). A deployment should use its own tile service through `VITE_MAP_STYLE_URL`.
+- `tile.openstreetmap.org` is not used: it refuses requests without a `Referer` (403 "Access blocked"), as happens for a page opened from a file. OpenFreeMap is free and needs no key; a deployment with heavy traffic can still point `VITE_MAP_STYLE_URL` to its own tile service.
 - Search matches the location id only: the viewport contract has no name or address.
 - The user guide in [PR #332](https://github.com/sas-bergson/Distributed-Waste-Management-System/pull/332)
   names the viewport parameters `minLng`/`maxLng`; the contract uses `min_lon`/`max_lon`.

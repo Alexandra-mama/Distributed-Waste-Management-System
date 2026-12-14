@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useI18n } from '../../i18n';
 import { NO_FILTERS, WASTE_TYPES, type Filters, type RequestFilter } from './filters';
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -7,62 +8,61 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
     {children}
   </label>
 );
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 export function FilterBar({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
+  const { t, wasteType } = useI18n();
   const set = (part: Partial<Filters>) => onChange({ ...value, ...part });
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
-      <Field label="Find a location">
+      <Field label={t.findLocation}>
         <input
           type="search"
           className="field font-normal"
           data-testid="map-search"
-          placeholder="Location id"
+          placeholder={t.locationIdPlaceholder}
           value={value.search}
           onChange={(e) => set({ search: e.target.value })}
         />
       </Field>
-      <Field label="Waste type">
+      <Field label={t.wasteType}>
         <select
           className="field font-normal"
           data-testid="filter-waste-type"
           value={value.wasteType}
           onChange={(e) => set({ wasteType: e.target.value })}
         >
-          <option value="">Any</option>
+          <option value="">{t.any}</option>
           {WASTE_TYPES.map((w) => (
             <option key={w} value={w}>
-              {capital(w)}
+              {wasteType(w)}
             </option>
           ))}
         </select>
       </Field>
-      <Field label="SPF request">
+      <Field label={t.spfRequest}>
         <select
           className="field font-normal"
           data-testid="filter-request"
           value={value.request}
           onChange={(e) => set({ request: e.target.value as RequestFilter })}
         >
-          <option value="">Any</option>
-          <option value="NONE">No request</option>
-          <option value="REQUESTED">Requested</option>
-          <option value="IN_PROGRESS">In progress</option>
-          <option value="COLLECTED">Collected</option>
+          <option value="">{t.any}</option>
+          <option value="NONE">{t.noRequest}</option>
+          <option value="REQUESTED">{t.requested}</option>
+          <option value="IN_PROGRESS">{t.inProgress}</option>
+          <option value="COLLECTED">{t.collected}</option>
         </select>
       </Field>
-      <Field label="Last report">
+      <Field label={t.lastReport}>
         <select
           className="field font-normal"
           data-testid="filter-age"
           value={value.maxAge}
           onChange={(e) => set({ maxAge: Number(e.target.value) })}
         >
-          <option value={0}>Any time</option>
-          <option value={24}>Last 24 hours</option>
-          <option value={72}>Last 3 days</option>
-          <option value={168}>Last 7 days</option>
+          <option value={0}>{t.anyTime}</option>
+          <option value={24}>{t.last24h}</option>
+          <option value={72}>{t.last3d}</option>
+          <option value={168}>{t.last7d}</option>
         </select>
       </Field>
       <button
@@ -71,7 +71,7 @@ export function FilterBar({ value, onChange }: { value: Filters; onChange: (f: F
         data-testid="filter-reset"
         onClick={() => onChange(NO_FILTERS)}
       >
-        Reset filters
+        {t.resetFilters}
       </button>
     </div>
   );

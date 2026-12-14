@@ -1,15 +1,17 @@
 import { Amount, RoadLine } from '../../components/Glyph';
+import { useI18n } from '../../i18n';
 import { buckets, roads } from '../../palette';
 import { toggle, type Filters } from './filters';
 
 /** Legend and filter in one: both dimensions stay visible, and unticking an entry hides it. */
 export function Legend({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
+  const { t, bucketLabel, bucketRange, roadLabel } = useI18n();
   const row =
     'flex min-h-9 items-center gap-2 pr-2 text-[15px] has-[input:not(:checked)]:text-soft has-[input:not(:checked)]:line-through';
   return (
     <div data-testid="map-legend" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
       <fieldset>
-        <legend className="pb-1 font-bold">Waste amount</legend>
+        <legend className="pb-1 font-bold">{t.wasteAmount}</legend>
         {buckets.map((b) => (
           <label key={b.id} className={row}>
             <input
@@ -22,13 +24,13 @@ export function Legend({ value, onChange }: { value: Filters; onChange: (f: Filt
               }
             />
             <Amount id={b.id} scale={1.2} />
-            {b.label}
-            <span className="text-sm text-soft">{b.range_label}</span>
+            {bucketLabel(b.id)}
+            <span className="text-sm text-soft">{bucketRange(b.id)}</span>
           </label>
         ))}
       </fieldset>
       <fieldset>
-        <legend className="pb-1 font-bold">Road condition</legend>
+        <legend className="pb-1 font-bold">{t.roadCondition}</legend>
         {roads.map((r) => (
           <label key={r.id} className={row}>
             <input
@@ -39,12 +41,12 @@ export function Legend({ value, onChange }: { value: Filters; onChange: (f: Filt
               onChange={() => onChange({ ...value, hiddenRoads: toggle(value.hiddenRoads, r.id) })}
             />
             <RoadLine id={r.id} />
-            {r.label}
+            {roadLabel(r.id)}
           </label>
         ))}
         <p className="flex min-h-9 items-center gap-2 text-[15px]">
           <i className="ml-6 size-3 rounded-full bg-petrol" />
-          SPF requested
+          {t.spfRequested}
         </p>
       </fieldset>
     </div>

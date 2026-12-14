@@ -1,5 +1,5 @@
 import type { FeatureCollection, Polygon } from 'geojson';
-import maplibregl, { type StyleSpecification } from 'maplibre-gl';
+import maplibregl, { type LayerSpecification, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef } from 'react';
 import type { Bounds, WasteLocation } from '../../api/viewport';
@@ -10,38 +10,45 @@ import districts from './districts.json';
 
 const outlines = districts as unknown as FeatureCollection<Polygon>;
 
-export type Basemap = 'osm' | 'outlines';
+export type Basemap = 'street' | 'outlines';
 
 /**
- * Built-in base map, used when VITE_MAP_STYLE_URL is not set: district outlines, with
- * OpenStreetMap tiles in between (idea from the Feature 40 prototype, PR #335). When the tiles
- * cannot load (offline, tests), the outlines still show through.
+ * Street map: OpenFreeMap vector tiles (OpenStreetMap data). Unlike tile.openstreetmap.org, it
+ * needs no key and no Referer, so it also works when the page is opened from a file.
+ * VITE_MAP_STYLE_URL replaces it, for a deployment with its own tile service.
  */
-const builtInStyle: StyleSpecification = {
+export const STREET_STYLE = config.mapStyleUrl ?? 'https://tiles.openfreemap.org/styles/positron';
+
+const districtSource = {
+  type: 'geojson' as const,
+  data: outlines,
+  attribution: 'geoBoundaries',
+};
+const border: LayerSpecification = {
+  id: 'dwms-border',
+  type: 'line',
+  source: 'dwms-districts',
+  paint: { 'line-color': '#8f8a80', 'line-width': 1.2 },
+};
+
+/** District outlines only: no network needed. */
+const outlineStyle: StyleSpecification = {
   version: 8,
-  sources: {
-    districts: { type: 'geojson', data: outlines, attribution: 'geoBoundaries' },
-    osm: {
-      type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    },
-  },
+  sources: { 'dwms-districts': districtSource },
   layers: [
     { id: 'sea', type: 'background', paint: { 'background-color': '#ffffff' } },
-    { id: 'land', type: 'fill', source: 'districts', paint: { 'fill-color': baseMap } },
-    { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.6 } },
-    {
-      id: 'border',
-      type: 'line',
-      source: 'districts',
-      paint: { 'line-color': '#a9a59c', 'line-width': 1.2 },
-    },
+    { id: 'land', type: 'fill', source: 'dwms-districts', paint: { 'fill-color': baseMap } },
+    border,
   ],
 };
+
+/** Draws the district borders over the street map. */
+const withBorders = (_: StyleSpecification | undefined, next: StyleSpecification) => ({
+  ...next,
+  sources: { ...next.sources, 'dwms-districts': districtSource },
+  layers: [...next.layers, border],
+});
+
 const HOME: [[number, number], [number, number]] = [
   [11.44, 3.8],
   [11.568, 3.935],
@@ -64,6 +71,9 @@ interface Props {
   onSelect: (id: string) => void;
   onMove: (b: Bounds) => void;
   onFail: () => void;
+  /** The street map could not load (offline): the map falls back to the outlines. */
+  onStreetFail: () => void;
+  label: string;
 }
 
 export default function MapCanvas(p: Props) {
@@ -71,6 +81,9 @@ export default function MapCanvas(p: Props) {
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef(new Map<string, { marker: maplibregl.Marker; key: string }>());
   const on = useRef(p);
+  const shown = useRef<Basemap>('outlines');
+  const waitingForStreet = useRef(false);
+  const showRef = useRef<((b: Basemap) => void) | null>(null);
   useEffect(() => {
     on.current = p;
   });
@@ -81,7 +94,7 @@ export default function MapCanvas(p: Props) {
     try {
       m = new maplibregl.Map({
         container: box.current!,
-        style: config.mapStyleUrl ?? builtInStyle,
+        style: outlineStyle,
         bounds: HOME,
         fitBoundsOptions: { padding: 12 },
         minZoom: 9,
@@ -96,12 +109,29 @@ export default function MapCanvas(p: Props) {
     m.dragRotate.disable();
     m.touchZoomRotate.disableRotation();
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
-    m.on('load', () => showBasemap(m, on.current.basemap));
-    // A missing OpenStreetMap tile is expected offline: the outlines stay visible.
-    m.on('error', (e) => {
-      if ((e as { sourceId?: string }).sourceId !== 'osm') console.error(e.error);
+    const show = (b: Basemap) => {
+      shown.current = b;
+      waitingForStreet.current = b === 'street';
+      if (b === 'street') m.setStyle(STREET_STYLE, { transformStyle: withBorders });
+      else m.setStyle(outlineStyle);
+    };
+    showRef.current = show;
+    // The outline style can finish loading after the street map was asked for: only the
+    // street style, which has sources of its own, ends the wait.
+    m.on('style.load', () => {
+      const sources = Object.keys(m.getStyle().sources ?? {});
+      if (sources.some((id) => id !== 'dwms-districts')) waitingForStreet.current = false;
     });
-    if (!config.mapStyleUrl)
+    m.on('error', (e) => {
+      if (waitingForStreet.current) {
+        waitingForStreet.current = false;
+        show('outlines');
+        on.current.onStreetFail();
+      } else if (!(e as { sourceId?: string }).sourceId) console.error(e.error);
+      // A missing tile (offline, slow network) is not worth a message.
+    });
+    if (on.current.basemap === 'street') show('street');
+    {
       for (const f of outlines.features) {
         const ring = f.geometry.coordinates[0]!;
         const el = document.createElement('span');
@@ -110,6 +140,7 @@ export default function MapCanvas(p: Props) {
         const mean = (i: 0 | 1) => ring.reduce((s, c) => s + c[i]!, 0) / ring.length;
         new maplibregl.Marker({ element: el }).setLngLat([mean(0), mean(1)]).addTo(m);
       }
+    }
     let timer: ReturnType<typeof setTimeout>;
     const tell = () => {
       const b = m.getBounds();
@@ -174,7 +205,7 @@ export default function MapCanvas(p: Props) {
   }, [p.locations, p.selected]);
 
   useEffect(() => {
-    if (map.current?.isStyleLoaded()) showBasemap(map.current, p.basemap);
+    if (shown.current !== p.basemap) showRef.current?.(p.basemap);
   }, [p.basemap]);
 
   useEffect(() => {
@@ -191,16 +222,11 @@ export default function MapCanvas(p: Props) {
   return (
     <div
       role="region"
-      aria-label="Waste map"
+      aria-label={p.label}
       data-testid="map-view"
       className={`absolute inset-0 transition-opacity basemap-${p.basemap} ${p.dimmed ? 'opacity-50' : ''}`}
     >
       <div ref={box} className="size-full" />
     </div>
   );
-}
-
-function showBasemap(m: maplibregl.Map, basemap: Basemap) {
-  if (m.getLayer('osm'))
-    m.setLayoutProperty('osm', 'visibility', basemap === 'osm' ? 'visible' : 'none');
 }
