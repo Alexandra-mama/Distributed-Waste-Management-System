@@ -24,6 +24,10 @@ against the contracts, and the ideas of the first prototype by @Djoanddjo
 the list of locations under the map, the counters, the street base map and the
 "no result" message.
 
+![Feature 40 map view in French, with fixture data: filters and legend on the left, map of Yaoundé districts with markers, details of one location, list of locations under the map](img/40-map-view.jpg)
+
+*Fixture data (`pnpm dev:mock`), French interface, district outlines base map.*
+
 ## Where it fits
 
 ```mermaid
